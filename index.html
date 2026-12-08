@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adventure 1</title>
+<!-- Bulut atölyesinde yapıldı. Aşağıdaki publishable key herkese açık olması için yapılmıştır; veriyi tablonun kuralları (RLS) korur. Bu dosyada gizli anahtar ve veritabanı parolası yok. -->
+<script>
+function tarihCoz(s) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|[+-]\d{2}(?::?\d{2})?)?$/.exec(String(s || ""));
+  if (!m) { var d0 = new Date(s); return isNaN(d0.getTime()) ? null : d0; }
+  var ms = m[7] ? Math.round(Number("0." + m[7]) * 1000) : 0;
+  var u = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6], ms), z = m[8];
+  if (z && z !== "Z") { var zz = z.replace(":", ""), sg = zz.charAt(0) === "-" ? -1 : 1, hh = +zz.slice(1, 3), mm = zz.length >= 5 ? +zz.slice(3, 5) : 0; u -= sg * (hh * 60 + mm) * 60000; }
+  return new Date(u);
+}
+function hataAcikla(s, dil, cevrimici, bag) {
+  function t(en, tr) { return dil === "tr" ? tr : en; }
+  s = s || {}; bag = bag || {};
+  var kendi = !!bag.kendi, tb = bag.tablo || "sinif_kayit", sut = bag.tas && Array.isArray(bag.tas.sut) ? bag.tas.sut : [];
+  function etiket(c) { for (var i = 0; i < sut.length; i++) if (sut[i].ad === c) return sut[i].etiket && sut[i].etiket !== c ? sut[i].etiket + " (" + c + ")" : c; return c; }
+  var g = s.govde && typeof s.govde === "object" && !Array.isArray(s.govde) ? s.govde : {};
+  var kod = String(g.code || ""), msg = String(g.message || (typeof s.govde === "string" ? s.govde : "") || "");
+  var o = { tur: "bilinmeyen", m: "", ipucu: "", orijinal: (s.durum ? s.durum + " · " : "") + (kod ? kod + " · " : "") + msg.slice(0, 240) };
+  var durak = kendi ? t("The address may be wrong, the school network may block it, or our free project may be paused (a free project pauses after about a week without use). In the Supabase dashboard we open our project and press Restore.", "Adres yanlış olabilir, okul ağı engelliyor olabilir ya da ücretsiz projemiz duraklatılmış olabilir (ücretsiz proje yaklaşık bir hafta kullanılmayınca duraklar). Supabase panelinde projemizi açıp Restore'a basarız.")
+    : t("The address may be wrong, the school network may block it, or the free project may be paused (a free project pauses after about a week without use). The teacher can restore it in the Supabase dashboard.", "Adres yanlış olabilir, okul ağı engelliyor olabilir ya da ücretsiz proje duraklatılmış olabilir (ücretsiz proje yaklaşık bir hafta kullanılmayınca duraklar). Öğretmen Supabase panelinden projeyi yeniden başlatabilir (Restore).");
+  if (s.ayarYok) { o.tur = "ayar"; o.m = t("The cloud address or the key is missing.", "Bulut adresi ya da anahtar eksik."); o.ipucu = kendi ? t("Let's write the Project URL and the key in Part 3.", "Bölüm 3'te Project URL'yi ve anahtarı yazalım.") : t("Let's fill in the connection card in Part 3.", "Bölüm 3'teki bağlantı kartını dolduralım."); o.orijinal = ""; return o; }
+  if (s.yerel) { o.tur = "yerel"; o.m = String(s.yerel); o.orijinal = ""; return o; }
+  if (s.ag) {
+    o.orijinal = s.hataMesaji || ""; o.kaynak = "tarayici";
+    if (cevrimici === false) { o.tur = "internet"; o.m = t("There is no internet connection.", "İnternet bağlantısı yok."); o.ipucu = t("Let's check the Wi-Fi, then try again.", "Wi-Fi'ye bakalım, sonra yeniden deneyelim."); }
+    else { o.tur = "ulasilamadi"; o.m = s.sure ? t("The server did not answer in time.", "Sunucu zamanında cevap vermedi.") : t("We could not reach the server.", "Sunucuya ulaşamadık."); o.ipucu = durak; }
+    return o;
+  }
+  var d = s.durum;
+  if ((d === 401 || d === 403) && kod === "42501") {
+    if (/row-level security/i.test(msg)) { o.tur = "rls"; o.m = kendi ? t("The rule of our table (RLS) does not allow this.", "Tablomuzun kuralı (RLS) buna izin vermiyor.") : t("The table's rule (RLS) does not allow this.", "Tablonun kuralı (RLS) buna izin vermiyor."); o.ipucu = kendi ? t("The rules (CREATE POLICY lines) may be missing. Let's run the whole SQL of Part 2 again.", "Kurallar (CREATE POLICY satırları) eksik olabilir. Bölüm 2'deki SQL'in tamamını yeniden çalıştıralım.") : t("The setup SQL may not have been run completely. The teacher can run it again.", "Kurulum SQL'i tam çalıştırılmamış olabilir. Öğretmen yeniden çalıştırabilir."); }
+    else if (kendi && bag.yontem !== "DELETE" && bag.yontem !== "PATCH") { o.tur = "izin"; o.m = t("There is no permission for this (GRANT).", "Bu işlem için izin yok (GRANT)."); o.ipucu = t("The GRANT line may be missing. Let's run the whole SQL of Part 2 again.", "GRANT satırı eksik olabilir. Bölüm 2'deki SQL'in tamamını yeniden çalıştıralım."); }
+    else { o.tur = "izin"; o.m = t("There is no permission for this.", "Bu işlem için izin yok."); o.ipucu = kendi ? t("In our table, anyone who comes with the key may only read and add rows. If we want deleting, we switch it on in Part 2 and run the SQL again.", "Tablomuzda anahtarla gelen herkes yalnız okuyabilir ve satır ekleyebilir. Silmeyi istiyorsak Bölüm 2'de açıp SQL'i yeniden çalıştırırız.") : t("In this table, anyone who comes with the key may only read and add rows. Changing and deleting are closed.", "Bu tabloda anahtarla gelen herkes yalnız okuyabilir ve satır ekleyebilir. Değiştirmek ve silmek kapalı."); }
+    return o;
+  }
+  if (d === 401 || d === 403) { o.tur = "anahtar"; o.m = t("The key is wrong.", "Anahtar yanlış."); o.ipucu = t("Let's copy the publishable key again, from the first letter to the last.", "Publishable key'i ilk harfinden son harfine kadar yeniden kopyalayalım."); return o; }
+  if (d === 404) {
+    if (kod === "PGRST205" || kod === "42P01" || /schema cache|does not exist/i.test(msg)) { o.tur = "tablo"; o.m = t("The table " + tb + " was not found.", tb + " tablosu bulunamadı."); o.ipucu = kendi ? t("Did we run the SQL of Part 2 in the SQL Editor? If we ran it just now, let's wait a few seconds and try again. The table name must be the same as in our design.", "Bölüm 2'deki SQL'i SQL Editor'de çalıştırdık mı? Az önce çalıştırdıysak birkaç saniye bekleyip yeniden deneyelim. Tablonun adı tasarımımızdakiyle aynı olmalı.") : t("The setup SQL has not been run in this project yet, or it was run just now: let's wait a few seconds and try again.", "Bu projede kurulum SQL'i henüz çalıştırılmamış ya da az önce çalıştırıldı: birkaç saniye bekleyip yeniden deneyelim."); }
+    else { o.tur = "adres"; o.m = t("This address was not found.", "Bu adres bulunamadı."); o.ipucu = t("Let's check the Project URL: https://….supabase.co", "Project URL'ye bakalım: https://….supabase.co"); }
+    return o;
+  }
+  if (d === 400 || d === 409 || d === 422) {
+    if (kod === "23514") {
+      var c = (/check constraint "([^"]+)"/.exec(msg) || [])[1] || "";
+      o.tur = "check";
+      if (kendi) {
+        var bul = null;
+        sut.forEach(function (x) { if ((c === tb + "_" + x.ad + "_check" || c.indexOf(x.ad) >= 0) && (!bul || x.ad.length > bul.ad.length)) bul = x; });
+        var km = bul && typeof kuralMetni === "function" ? kuralMetni(bul, dil) : "";
+        o.m = bul ? (km ? t(etiket(bul.ad) + " must be " + km + ".", etiket(bul.ad) + " " + km + " olmalı.") : t("The rule of " + etiket(bul.ad) + " (CHECK) is broken.", etiket(bul.ad) + " için kuralımız (CHECK) tutmadı.")) : t("A rule of our table (CHECK) is broken.", "Tablomuzun bir kuralı (CHECK) tutmadı.");
+      } else o.m = ({ oda_bicimi: t("The class code must have 3–20 characters: lowercase letters, digits and -.", "Sınıf kodu 3–20 karakter olmalı: küçük harf, rakam ve tire."), takma_ad_uzunlugu: t("The nickname must have 1–20 characters.", "Takma ad 1–20 karakter olmalı."), tablo_bicimi: t("The table name may use lowercase letters, digits and _.", "Tablo adında küçük harf, rakam ve _ olur."), veri_boyutu: t("The record is too long.", "Kayıt çok uzun.") })[c] || t("A rule of the table (CHECK) is broken.", "Tablonun bir kuralı (CHECK) tutmadı.");
+      o.ipucu = t("The database checked the rule and did not accept the row.", "Veritabanı kuralı denetledi ve satırı kabul etmedi.");
+      return o;
+    }
+    if (kod === "23502") { var col = (/column "([^"]+)"/.exec(msg) || [])[1] || ""; o.tur = "bos"; o.sutun = col; o.m = t(etiket(col) + " cannot be empty.", etiket(col) + " boş bırakılamaz."); if (kendi) o.ipucu = t("This column is NOT NULL: the database did not accept an empty value.", "Bu sütun NOT NULL: veritabanı boş değeri kabul etmedi."); return o; }
+    if (kod === "PGRST100") { o.tur = "sorgu"; o.m = t("The part after ? could not be understood.", "Soru işaretinden sonraki kısım anlaşılmadı."); o.ipucu = t("Every filter has the form column=operator.value, for example takma_ad=eq.Deniz", "Her süzgeç sütun=işlem.değer biçiminde yazılır, örneğin takma_ad=eq.Deniz"); return o; }
+    if (kod === "42703" || kod === "PGRST204") {
+      o.tur = "sutun";
+      if (kendi) { var sc = (/column (?:[a-z0-9_]+\.)?"?([a-z0-9_]+)"? does not exist/i.exec(msg) || /the '([^']+)' column/i.exec(msg) || [])[1] || ""; o.sutun = sc; o.m = t("Our table has no column " + (sc || "like this") + ".", "Tablomuzda " + (sc ? sc + " sütunu" : "böyle bir sütun") + " yok."); o.ipucu = t("If we changed the design after running the SQL, let's tick Build the table again in Part 2 and run the SQL again.", "SQL'i çalıştırdıktan sonra tasarımı değiştirdiysek, Bölüm 2'de Tabloyu baştan kur'u seçip SQL'i yeniden çalıştıralım."); }
+      else { o.m = t("There is no such column.", "Böyle bir sütun yok."); o.ipucu = t("The columns: id, oda, takma_ad, tablo, veri, olusturma", "Sütunlar: id, oda, takma_ad, tablo, veri, olusturma"); }
+      return o;
+    }
+    if (kod === "22P02" || kod === "22007" || kod === "22008") { o.tur = "deger"; o.m = t("A value has the wrong type.", "Bir değerin türü yanlış."); o.ipucu = kendi ? t("For example: text in a number column, 7.5 in a whole number column, or something that is not a date in a date column.", "Örneğin sayı sütununa yazı, tam sayı sütununa 7.5 ya da tarih sütununa tarih olmayan bir şey yazdık.") : t("For example, id takes only whole numbers: id=eq.5", "Örneğin id yalnız tam sayı alır: id=eq.5"); return o; }
+    if (kod === "22003") { o.tur = "deger"; o.m = t("The number is too big.", "Sayı çok büyük."); return o; }
+    if (kod === "428C9") { o.tur = "deger"; o.m = t("The database gives the id itself; we do not write it.", "id'yi veritabanı kendisi verir; biz yazmayız."); return o; }
+    o.tur = "istek"; o.m = t("The database did not accept the request.", "Veritabanı isteği kabul etmedi."); return o;
+  }
+  if (d >= 500) { o.tur = "sunucu"; o.m = t("The server is not answering right now.", "Sunucu şu an cevap vermiyor."); o.ipucu = durak; return o; }
+  o.m = t("Unexpected answer: " + d, "Beklenmeyen cevap: " + d); return o;
+}
+function uygunMu(metin, dil) {
+  function t(en, tr) { return dil === "tr" ? tr : en; }
+  function kotu() { return { ok: false, m: t("Let's write it more kindly. The whole class reads this.", "Daha kibar yazalım. Bunu bütün sınıf okuyor.") }; }
+  function ters(x) { return x.split("").reverse().join(""); }
+  var s = String(metin == null ? "" : metin);
+  if (/[^\s@]+@[^\s@]+\.[a-z]{2,}/i.test(s)) return { ok: false, m: t("We do not write e-mail addresses here.", "Buraya e-posta adresi yazmıyoruz.") };
+  if (/(\d[\s().-]*){7,}/.test(s)) return { ok: false, m: t("We do not write phone numbers here.", "Buraya telefon numarası yazmıyoruz.") };
+  if (/https?:|www\.|\.(com|net|org|io)\b/i.test(s)) return { ok: false, m: t("We do not write links here.", "Buraya bağlantı yazmıyoruz.") };
+  if (/(^|\s)@[\w.]{3,}/.test(s)) return { ok: false, m: t("We do not write social media names here.", "Buraya sosyal medya adı yazmıyoruz.") };
+  var n = s.replace(/İ/g, "i").replace(/I/g, "ı").toLowerCase()
+    .replace(/ı/g, "i").replace(/ğ/g, "g").replace(/ü/g, "u").replace(/ş/g, "s").replace(/ö/g, "o").replace(/ç/g, "c")
+    .replace(/0/g, "o").replace(/1/g, "i").replace(/3/g, "e").replace(/4/g, "a").replace(/5/g, "s").replace(/7/g, "t").replace(/@/g, "a").replace(/\$/g, "s").replace(/!/g, "i");
+  var kel = [], tek = "";
+  n.split(/[^a-z]+/).forEach(function (p) { if (!p) return; if (p.length === 1) { tek += p; return; } if (tek) { kel.push(tek); tek = ""; } kel.push(p); });
+  if (tek) kel.push(tek);
+  kel = kel.map(function (w) { return w.replace(/(.)\1+/g, "$1"); });
+  /* The words are stored backwards so that they are not readable on the screen. */
+  var ICINDE = "upsoro ritkis mirekis miyekis karay knevezep ephak tavag zisferes ilakezireg latpa kalas kasvay kalagnad nerevtog kcuf tihs hctib dratsab elohsa tnuc erohw".split(" ").map(ters);
+  var TAM = "kma qa co kis enbi anima kicma kcid tuls ftw".split(" ").map(ters);
+  for (var i = 0; i < kel.length; i++) {
+    for (var j = 0; j < TAM.length; j++) if (kel[i] === TAM[j]) return kotu();
+    for (j = 0; j < ICINDE.length; j++) if (kel[i].indexOf(ICINDE[j]) >= 0) return kotu();
+  }
+  return { ok: true, m: "" };
+}
+function kuralMetni(c, dil) {
+  function t(en, tr) { return dil === "tr" ? tr : en; }
+  if (c.min != null && c.max != null) return t("between " + c.min + " and " + c.max, c.min + " ile " + c.max + " arasında");
+  if (c.min != null) return t("at least " + c.min, "en az " + c.min);
+  if (c.max != null) return t("at most " + c.max, "en çok " + c.max);
+  if (c.uzun != null) return t("at most " + c.uzun + " characters", "en çok " + c.uzun + " karakter");
+  return "";
+}
+function kuralDenetle(tas, tablo, veri, dil) {
+  function t(en, tr) { return dil === "tr" ? tr : en; }
+  if (!tas || !Array.isArray(tas.sut) || tas.ad !== tablo || !veri) return "";
+  for (var i = 0; i < tas.sut.length; i++) {
+    var c = tas.sut[i], v = veri[c.ad], et = c.etiket && c.etiket !== c.ad ? c.etiket + " (" + c.ad + ")" : c.ad;
+    if (v === undefined || v === null || v === "") { if (c.zorunlu) return t(et + " cannot be empty.", et + " boş bırakılamaz."); continue; }
+    if ((c.tur === "sayi" || c.tur === "ondalik") && typeof v === "number") {
+      if (c.tur === "sayi" && Math.floor(v) !== v) return t(et + " takes whole numbers.", et + " tam sayı alır.");
+      if ((c.min != null && v < c.min) || (c.max != null && v > c.max)) return t(et + ": the rule says " + kuralMetni(c, dil) + ".", et + ": kural " + kuralMetni(c, dil) + ".");
+    }
+    if (c.tur === "metin" && c.uzun != null && String(v).length > c.uzun) return t(et + ": at most " + c.uzun + " characters.", et + ": en çok " + c.uzun + " karakter.");
+  }
+  return "";
+}
+function projeKur(ayar, gonder) {
+  /* the same helpers as bulutKur, for a table in our own project: real columns, no nickname, no class code */
+  var dil = ayar.dil === "en" ? "en" : "tr", sonEkle = 0, ekleSay = 0;
+  function t(en, tr) { return dil === "tr" ? tr : en; }
+  function hata(m) { return new Error(m); }
+  function acik(c, tablo, yontem) { var x = hataAcikla(c, dil, navigator.onLine, { kendi: true, tablo: tablo, tas: ayar.tas, yontem: yontem }); return x.m + (x.ipucu ? " " + x.ipucu : ""); }
+  function kacis(v) { return typeof v === "string" ? v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") : v; }
+  function iki(n) { return (n < 10 ? "0" : "") + n; }
+  function duz(r) {
+    var o = {};
+    for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) o[k] = kacis(r[k]);
+    var d = tarihCoz(r && r.olusturma); o.saat = d ? iki(d.getHours()) + ":" + iki(d.getMinutes()) : "";
+    return o;
+  }
+  function ad(x, ne) { var s = String(x == null ? "" : x); if (!/^[a-z][a-z0-9_]{0,29}$/.test(s)) throw hata(t(ne + ": lowercase English letters, digits and _ (for example \"oyunlar\").", ne + ": İngilizce küçük harf, rakam ve _ (örneğin \"oyunlar\").")); return s; }
+  function sorgu(s) {
+    s = s || {};
+    var alan = ad(s.sirala || "id", t("sirala", "sirala")), n = Math.max(1, Math.min(200, Math.floor(Number(s.sinir) || 50)));
+    var q = ["select=*"];
+    if (s.esit && typeof s.esit === "object") for (var k in s.esit) if (Object.prototype.hasOwnProperty.call(s.esit, k)) { ad(k, "esit"); q.push(k + "=eq." + encodeURIComponent(String(s.esit[k]))); }
+    q.push("order=" + alan + "." + (s.azalan ? "desc" : "asc") + ".nullslast" + (alan !== "id" ? ",id.desc" : ""), "limit=" + n);
+    return q.join("&");
+  }
+  function kopya(x) { try { return JSON.parse(JSON.stringify(x || {})); } catch (e) { return {}; } }
+  var bulut = {
+    ekle: function (tablo, veri) {
+      return new Promise(function (ok) {
+        tablo = ad(tablo, t("Table name", "Tablo adı"));
+        if (!veri || typeof veri !== "object" || Array.isArray(veri)) throw hata(t("bulut.ekle takes the row in { }: { ad: \"Zelda\" }", "bulut.ekle satırı { } içinde alır: { ad: \"Zelda\" }"));
+        var temiz = {}, say = 0;
+        for (var k in veri) {
+          if (!Object.prototype.hasOwnProperty.call(veri, k)) continue;
+          ad(k, t("Column name", "Sütun adı"));
+          if (k === "id" || k === "olusturma") throw hata(t("The database writes " + k + " itself.", k + " değerini veritabanı kendisi yazar."));
+          var v = veri[k];
+          if (typeof v === "string") { v = v.trim(); if (v.length > 500) throw hata(t("At most 500 characters.", "En çok 500 karakter.")); if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) { var u = uygunMu(v, dil); if (!u.ok) throw hata(u.m); } if (v === "") v = null; }
+          else if (typeof v === "number") { if (!isFinite(v)) throw hata(t("This number is not valid.", "Bu sayı geçerli değil.")); }
+          else if (v === undefined) throw hata(t("The value of " + k + " is empty (undefined). Is the id of the box right?", k + " değeri boş (undefined). Kutunun id'si doğru mu?"));
+          else if (v !== null && typeof v !== "boolean") throw hata(t("A value is text, a number or true/false.", "Bir değer yazı, sayı ya da true/false olur."));
+          temiz[k] = v; if (++say > 20) throw hata(t("At most 20 columns.", "En çok 20 sütun."));
+        }
+        var simdi = Date.now();
+        if (simdi - sonEkle < 1000) throw hata(t("Too fast: one row every second.", "Çok hızlı: saniyede bir satır."));
+        if (++ekleSay > 200) throw hata(t("200 rows from this page are enough. Let's reload the page.", "Bu sayfadan 200 satır yeter. Sayfayı yenileyelim."));
+        sonEkle = simdi;
+        ok(gonder({ yontem: "POST", tablo: tablo, govde: temiz, tercih: "return=representation", is: "ekle", ttablo: tablo }));
+      }).then(function (c) {
+        if (c && c.durum >= 200 && c.durum < 300) return duz(Array.isArray(c.govde) ? c.govde[0] || {} : c.govde || {});
+        throw hata(acik(c, tablo, "POST"));
+      });
+    },
+    oku: function (tablo, s, _dinle) {
+      return new Promise(function (ok) {
+        tablo = ad(tablo, t("Table name", "Tablo adı"));
+        ok(gonder({ yontem: "GET", tablo: tablo, sorgu: sorgu(s), is: "oku", ttablo: tablo, secenek: kopya(s), dinle: !!_dinle }));
+      }).then(function (c) {
+        if (c && c.atlandi) return null;
+        if (!c || c.durum !== 200 || !Array.isArray(c.govde)) throw hata(acik(c, tablo, "GET"));
+        return c.govde.map(duz);
+      });
+    },
+    dinle: function (tablo, s, fn) {
+      if (typeof s === "function") { fn = s; s = {}; }
+      if (typeof fn !== "function") throw hata(t("The last part of bulut.dinle must be a function.", "bulut.dinle'nin son parçası bir fonksiyon olmalı."));
+      var son = null, mesgul = false, bitti = false;
+      function tur() {
+        if (bitti || mesgul || document.visibilityState === "hidden") return;
+        mesgul = true;
+        bulut.oku(tablo, s, true).then(function (l) {
+          mesgul = false; if (!l || bitti) return;
+          var j = JSON.stringify(l); if (j === son) return; son = j; fn(l);
+        }).catch(function (e) { mesgul = false; if (!bitti && ayar.bildir) ayar.bildir(e); });
+      }
+      tur(); var z = setInterval(tur, 3000);
+      return function () { bitti = true; clearInterval(z); };
+    },
+    sil: function (tablo, id) {
+      return new Promise(function (ok) {
+        tablo = ad(tablo, t("Table name", "Tablo adı"));
+        var n = Math.floor(Number(id)); if (!(n > 0)) throw hata(t("bulut.sil takes the table and the id of a row: bulut.sil(TABLO, 12)", "bulut.sil tabloyu ve bir satırın id'sini alır: bulut.sil(TABLO, 12)"));
+        ok(gonder({ yontem: "DELETE", tablo: tablo, sorgu: "id=eq." + n, tercih: "return=representation", is: "sil", ttablo: tablo }));
+      }).then(function (c) {
+        if (c && c.durum >= 200 && c.durum < 300) { var k = Array.isArray(c.govde) ? c.govde.length : 0; if (!k) throw hata(t("No row was deleted: the rule did not allow it, or there is no such row.", "Hiçbir satır silinmedi: kural izin vermedi ya da böyle bir satır yok.")); return k; }
+        throw hata(acik(c, tablo, "DELETE"));
+      });
+    }
+  };
+  return bulut;
+}
+function restIstegi(ayar, istek) {
+  var url = String(ayar.url).replace(/\/+$/, "") + "/rest/v1/" + istek.tablo + (istek.sorgu ? "?" + istek.sorgu : "");
+  var h = { apikey: ayar.anahtar };
+  if (/^eyJ/.test(ayar.anahtar)) h.Authorization = "Bearer " + ayar.anahtar;
+  if (istek.govde != null) h["Content-Type"] = "application/json";
+  if (istek.tercih) h.Prefer = istek.tercih;
+  var ac = typeof AbortController === "function" ? new AbortController() : null;
+  var zaman = ac ? setTimeout(function () { ac.abort(); }, 12000) : null;
+  var o = { method: istek.yontem, headers: h };
+  if (istek.govde != null) o.body = JSON.stringify(istek.govde);
+  if (ac) o.signal = ac.signal;
+  return fetch(url, o).then(function (y) {
+    clearTimeout(zaman);
+    return y.text().then(function (m) {
+      var g = m; try { g = m ? JSON.parse(m) : null; } catch (e) {}
+      return { durum: y.status, govde: g };
+    });
+  }, function (e) {
+    clearTimeout(zaman);
+    return { durum: 0, ag: true, sure: !!(e && e.name === "AbortError"), hataMesaji: String(e && e.message || e), govde: null };
+  });
+}
+function indirKoprusu(AYAR) {
+  var dil = AYAR.dil, AD = "bulut-takma-ad";
+  function t(en, tr) { return dil === "tr" ? tr : en; }
+  function durum(m) {
+    var d = document.getElementById("bulut-durum");
+    if (!d) { if (!m || !document.body) return; d = document.createElement("div"); d.id = "bulut-durum"; d.setAttribute("role", "status"); d.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#fbe1dc;color:#7a1e16;border:2px solid #c4372c;border-radius:6px;padding:8px 10px;font:15px/1.4 sans-serif"; document.body.appendChild(d); }
+    d.textContent = m || ""; d.style.display = m ? "block" : "none";
+  }
+  AYAR.bildir = function (e) { durum(e && e.message ? e.message : String(e)); };
+  try { AYAR.ben = localStorage.getItem(AD) || ""; } catch (e) { AYAR.ben = ""; }
+  window.addEventListener("error", function (e) { durum(String(e.message || e)); });
+  window.addEventListener("unhandledrejection", function (e) { var r = e.reason; durum(r && r.message ? r.message : String(r)); });
+  window.bulut = (AYAR.mod === "proje" ? projeKur : bulutKur)(AYAR, function (istek) {
+    if (!AYAR.url || !AYAR.anahtar) return Promise.resolve({ ayarYok: true });
+    return restIstegi(AYAR, istek).then(function (c) { if (c.durum >= 200 && c.durum < 300 && istek.yontem !== "GET") durum(""); return c; });
+  });
+  function cubuk() {
+    var c = document.createElement("div"); c.id = "bulut-ad";
+    c.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;margin:0 0 12px;background:#f3ecdb;border:2px solid #6b4629;border-radius:6px;font:16px sans-serif";
+    function dg(yazi) { var b = document.createElement("button"); b.textContent = yazi; b.style.cssText = "min-height:44px;padding:6px 14px;font:inherit"; return b; }
+    function ciz() {
+      c.innerHTML = "";
+      if (AYAR.ben) { var s = document.createElement("span"); s.textContent = t("Our nickname: ", "Takma adımız: ") + AYAR.ben; var b = dg(t("Change", "Değiştir")); b.onclick = function () { AYAR.ben = ""; ciz(); }; c.appendChild(s); c.appendChild(b); return; }
+      var l = document.createElement("label"); l.textContent = t("Our nickname: ", "Takma adımız: ");
+      var i = document.createElement("input"); i.maxLength = 20; i.id = "bulut-ad-kutu"; i.setAttribute("autocomplete", "off"); i.style.cssText = "min-height:44px;font:inherit;padding:6px 8px";
+      var b2 = dg(t("OK", "Tamam"));
+      b2.onclick = function () {
+        var v = i.value.trim(); if (!v || v.length > 20) { durum(t("A nickname has 1–20 characters.", "Takma ad 1–20 karakter olur.")); return; }
+        var u = uygunMu(v, dil); if (!u.ok) { durum(u.m); return; }
+        AYAR.ben = v; try { localStorage.setItem(AD, v); } catch (e) {} durum(""); ciz();
+      };
+      l.appendChild(i); c.appendChild(l); c.appendChild(b2);
+    }
+    ciz(); document.body.insertBefore(c, document.body.firstChild);
+  }
+  if (AYAR.mod === "proje") return;
+  if (document.body) cubuk(); else document.addEventListener("DOMContentLoaded", cubuk);
+}
+indirKoprusu({"mod":"proje","dil":"tr","tas":{"ad":"oyunlar","sut":[{"ad":"adventure_1","etiket":"Adventure 1","tur":"metin","zorunlu":true,"min":null,"max":null,"uzun":60},{"ad":"platform","etiket":"Platform","tur":"metin","zorunlu":false,"min":null,"max":null,"uzun":100},{"ad":"puan","etiket":"Puan","tur":"sayi","zorunlu":false,"min":0,"max":100,"uzun":null},{"ad":"bitirdim","etiket":"Bitirdim","tur":"evet","zorunlu":false,"min":null,"max":null,"uzun":null}]},"url":"https://gyxdpkaogmwnghvnaxqw.supabase.co","anahtar":"sb_publishable_Ou01GYvOpauMfQ91JLneEA_Ma8DKXq4"});
+</script>
+<style>
+:root { --ana: #1d4f8e; --zemin: #fffdf4; --yazi: #211d18; }
+body { font-family: sans-serif; background: var(--zemin); color: var(--yazi); margin: 16px; }
+h1 { color: var(--ana); font-size: 26px; margin: 0 0 4px; }
+.alt { color: #5a5144; margin: 0 0 12px; }
+#form { display: grid; gap: 10px; max-width: 440px; padding: 12px; border: 2px solid var(--ana); border-radius: 8px; background: white; }
+label { display: grid; gap: 2px; font-weight: bold; }
+label.kutu { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+input, select { font-size: 17px; padding: 8px; min-height: 44px; border: 1px solid #8a7d64; border-radius: 6px; background: white; color: var(--yazi); }
+input[type=checkbox] { width: 26px; height: 26px; min-height: 0; }
+button { font-size: 18px; min-height: 44px; padding: 8px 18px; border: 0; border-radius: 6px; background: var(--ana); color: white; font-weight: bold; }
+#durum { min-height: 1.4em; font-weight: bold; }
+.arac { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 14px 0 4px; }
+#ozet { font-weight: bold; color: var(--ana); }
+#liste { list-style: none; padding: 0; }
+#liste li { background: white; border: 1px solid #d3c7a8; border-left: 6px solid var(--ana); border-radius: 6px; margin: 6px 0; padding: 8px 10px; }
+#liste span { display: inline-block; margin-right: 12px; }
+#liste small { color: #5a5144; }
+</style>
+</head>
+<body>
+<h1>Adventure 1</h1>
+<p class="alt">Buluttaki tablomuz: <b>oyunlar</b></p>
+
+<div id="form">
+  <label>Adventure 1 * <input id="f_adventure_1" type="text" maxlength="60" autocomplete="off"></label>
+  <label>Platform <input id="f_platform" type="text" maxlength="100" autocomplete="off"></label>
+  <label>Puan <input id="f_puan" type="number" step="1" inputmode="numeric" min="0" max="100" autocomplete="off"></label>
+  <label class="kutu"><input id="f_bitirdim" type="checkbox"> Bitirdim</label>
+  <button id="ekle">Ekle</button>
+</div>
+<p id="durum"></p>
+
+<div class="arac">
+  <label>Sıra <select id="sirala">
+    <option value="id.desc">En yeni üstte</option>
+    <option value="id.asc">En eski üstte</option>
+    <option value="adventure_1.asc">Adventure 1 (A→Z)</option>
+    <option value="platform.asc">Platform (A→Z)</option>
+    <option value="puan.desc">Puan (büyükten küçüğe)</option>
+    <option value="bitirdim.desc">Bitirdim (evet önce)</option>
+  </select></label>
+  <label>Ara <input id="ara" autocomplete="off"></label>
+  <label class="kutu"><input id="suz" type="checkbox"> Yalnız: Bitirdim</label>
+</div>
+<p id="ozet"></p>
+<ul id="liste"></ul>
+
+<script>
+// Buluttaki tablomuz. Uygulama ona yazıyor ve ondan okuyor.
+var TABLO = "oyunlar";
+
+
+// Küçük yardımcılar: kutudaki değeri doğru türe çeviriyorlar
+function metin(id) { var v = document.getElementById(id).value.trim(); return v === "" ? null : v; }
+function sayi(id) { var v = document.getElementById(id).value; return v === "" ? null : Number(v); }
+function evet(id) { return document.getElementById(id).checked; }
+function durum(m, hata) { var d = document.getElementById("durum"); d.textContent = m; d.style.color = hata ? "#c4372c" : "#22744a"; }
+function goster(v) { return v === null || v === undefined || v === "" ? "–" : v; }
+function tarih(v) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ""); return m ? m[3] + "." + m[2] + "." + m[1] : goster(v); }
+function evetHayir(v) { return v === true ? "evet" : v === false ? "hayır" : "–"; }
+
+// Ekle'ye basınca tablomuza yeni bir satır ekliyoruz: POST, yani INSERT
+document.getElementById("ekle").onclick = function () {
+  var satir = {
+    adventure_1: metin("f_adventure_1"),
+    platform: metin("f_platform"),
+    puan: sayi("f_puan"),
+    bitirdim: evet("f_bitirdim")
+  };
+  bulut.ekle(TABLO, satir)
+    .then(function () {
+      document.getElementById("f_adventure_1").value = "";
+      document.getElementById("f_platform").value = "";
+      document.getElementById("f_puan").value = "";
+      document.getElementById("f_bitirdim").checked = false;
+      durum("Eklendi.");
+      oku();
+    })
+    .catch(function (hata) { durum(hata.message, true); });
+};
+
+// Her 3 saniyede bir tabloyu okuyoruz: GET, yani SELECT … ORDER BY … LIMIT
+var KAYITLAR = [];
+var durdur = null;
+function oku() {
+  if (durdur) durdur();
+  var secim = document.getElementById("sirala").value.split(".");
+  durdur = bulut.dinle(TABLO, { sirala: secim[0], azalan: secim[1] === "desc", sinir: 5 }, function (kayitlar) {
+    KAYITLAR = kayitlar;
+    ciz();
+  });
+}
+document.getElementById("sirala").onchange = oku;
+document.getElementById("ara").oninput = ciz;
+document.getElementById("suz").onchange = ciz;
+oku();
+
+// Listeyi çiziyoruz: önce süzüyoruz, sonra her satır bir çizgi oluyor
+function ciz() {
+  var ara = document.getElementById("ara").value.toLocaleLowerCase("tr");
+  var yalniz = document.getElementById("suz").checked;
+  var liste = KAYITLAR.filter(function (k) {
+    if (yalniz && k.bitirdim !== true) return false;
+    var yazi = [k.adventure_1, k.platform, k.puan, k.bitirdim].join(" ").toLocaleLowerCase("tr");
+    return yazi.indexOf(ara) >= 0;
+  });
+  var html = "";
+  liste.forEach(function (k) {
+    html += "<li><b>" + goster(k.adventure_1) + "</b> " +
+      "<span>Platform: " + goster(k.platform) + "</span>" +
+      "<span>Puan: " + goster(k.puan) + "</span>" +
+      "<span>Bitirdim: " + evetHayir(k.bitirdim) + "</span>" +
+      (k.takma_ad ? "<span>" + k.takma_ad + "</span>" : "") +
+      "<small>" + k.saat + "</small></li>";
+  });
+  document.getElementById("liste").innerHTML = html || "<li>Henüz satır yok.</li>";
+  ozet(liste);
+}
+
+function ozet(liste) {
+  var toplam = 0, adet = 0;
+  liste.forEach(function (k) {
+    if (k.puan !== null) { toplam += k.puan; adet++; }
+  });
+  var ort = adet ? (toplam / adet).toFixed(1) : "–";
+  document.getElementById("ozet").textContent =
+    liste.length + " satır · ortalama Puan: " + ort;
+}
+</script>
+</body>
+</html>
